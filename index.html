@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoPandas Dissolve Visualizer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        .container {
+            width: 100%;
+            max-width: 850px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        h3 {
+            margin-top: 0;
+            color: #1e293b;
+            font-size: 1.2rem;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+            text-align: center;
+        }
+        .main-layout {
+            display: flex;
+            gap: 20px;
+            align-items: stretch;
+        }
+        .map-section {
+            flex: 1;
+            background: #f1f5f9;
+            border-radius: 8px;
+            border: 2px dashed #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 15px;
+            min-height: 250px;
+        }
+        .data-section {
+            flex: 1.2;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        svg {
+            width: 100%;
+            height: 250px;
+            overflow: visible;
+        }
+        
+        /* Map Layers */
+        .muni-layer {
+            transition: opacity 0.8s ease;
+            opacity: 1;
+        }
+        .canton-layer {
+            transition: opacity 0.8s ease;
+            opacity: 0;
+        }
+        .poly-north { fill: rgba(59, 130, 246, 0.5); }
+        .poly-south { fill: rgba(245, 158, 11, 0.5); }
+        
+        .muni-line { stroke: #ffffff; stroke-width: 2.5; stroke-linejoin: round; }
+        .canton-line { stroke: #1e293b; stroke-width: 3.5; stroke-linejoin: round; }
+        
+        /* Table Styles */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: monospace;
+            font-size: 0.9rem;
+            background: white;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid #e2e8f0;
+            transition: all 0.5s ease;
+        }
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th { background: #cbd5e1; color: #1e293b; font-weight: bold; }
+        .row-north { background: rgba(59, 130, 246, 0.05); }
+        .row-south { background: rgba(245, 158, 11, 0.05); }
+        .val-highlight { color: #10b981; font-weight: bold; font-size: 1rem; }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 5px;
+        }
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-family: monospace;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.95rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-action { background-color: #8b5cf6; color: white; }
+        .btn-action:hover:not(:disabled) { background-color: #7c3aed; }
+        .btn-reset { background-color: #e2e8f0; color: #475569; font-family: -apple-system, sans-serif;}
+        .btn-reset:hover { background-color: #cbd5e1; }
+
+        .explanation {
+            background: #e0f2fe;
+            border-left: 4px solid #0284c7;
+            padding: 15px;
+            border-radius: 4px;
+            color: #0369a1;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            min-height: 60px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3>Spatial Groupby Visualizer (.dissolve)</h3>
+    
+    <div class="main-layout">
+        <div class="map-section">
+            <div style="font-weight:bold; color:#475569; margin-bottom:10px; font-size:0.9rem; text-transform:uppercase;">Map View</div>
+            <svg viewBox="0 0 400 250">
+                <g id="muni-layer" class="muni-layer">
+                    <path class="poly-north muni-line" d="M 50 50 L 180 50 L 180 120 L 50 120 Z"></path>
+                    <path class="poly-north muni-line" d="M 180 50 L 300 50 L 300 130 L 180 130 L 180 120 Z"></path>
+                    <path class="poly-north muni-line" d="M 50 120 L 180 120 L 180 130 L 300 130 L 300 180 L 50 180 Z"></path>
+                    
+                    <path class="poly-south muni-line" d="M 300 50 L 400 50 L 400 140 L 300 140 Z"></path>
+                    <path class="poly-south muni-line" d="M 300 140 L 400 140 L 400 180 L 300 180 Z"></path>
+                </g>
+
+                <g id="canton-layer" class="canton-layer">
+                    <path class="poly-north canton-line" d="M 50 50 L 300 50 L 300 180 L 50 180 Z"></path>
+                    <path class="poly-south canton-line" d="M 300 50 L 400 50 L 400 180 L 300 180 Z"></path>
+                    
+                    <text x="145" y="125" fill="#1e3a8a" font-weight="bold" font-family="sans-serif" font-size="1.2rem">North</text>
+                    <text x="325" y="125" fill="#92400e" font-weight="bold" font-family="sans-serif" font-size="1.2rem">South</text>
+                </g>
+            </svg>
+        </div>
+
+        <div class="data-section">
+            <div style="font-weight:bold; color:#475569; margin-bottom:10px; font-size:0.9rem; text-transform:uppercase;">Attribute Table</div>
+            <table id="data-table">
+                <thead>
+                    <tr>
+                        <th>Municipality</th>
+                        <th>Canton</th>
+                        <th>Population</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="row-north"><td>Muni_A</td><td>North</td><td>1,000</td></tr>
+                    <tr class="row-north"><td>Muni_B</td><td>North</td><td>2,000</td></tr>
+                    <tr class="row-north"><td>Muni_C</td><td>North</td><td>1,500</td></tr>
+                    <tr class="row-south"><td>Muni_D</td><td>South</td><td>3,000</td></tr>
+                    <tr class="row-south"><td>Muni_E</td><td>South</td><td>2,500</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="btn-dissolve" class="btn-action" onclick="runDissolve()">gdf.dissolve(by='Canton', aggfunc='sum')</button>
+        <button class="btn-reset" onclick="resetVisualizer()">Reset</button>
+    </div>
+    
+    <div class="explanation" id="explanation">
+        <b>Original State:</b> The GeoDataFrame contains 5 individual geometries (municipalities). Each row has a Canton label and a Population count.
+    </div>
+</div>
+
+<script>
+    function runDissolve() {
+        document.getElementById('btn-dissolve').disabled = true;
+        
+        // Map Animation: Fade out municipalities, fade in dissolved cantons
+        document.getElementById('muni-layer').style.opacity = '0';
+        document.getElementById('canton-layer').style.opacity = '1';
+
+        // Table Animation: Rebuild table showing aggregation
+        const table = document.getElementById('data-table');
+        table.style.opacity = '0';
+        
+        setTimeout(() => {
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th style="background:#8b5cf6; color:white;">Canton (Index)</th>
+                        <th style="background:#8b5cf6; color:white;">Population (Sum)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="row-north">
+                        <td><b>North</b></td>
+                        <td class="val-highlight">4,500</td>
+                    </tr>
+                    <tr class="row-south">
+                        <td><b>South</b></td>
+                        <td class="val-highlight">5,500</td>
+                    </tr>
+                </tbody>
+            `;
+            table.style.opacity = '1';
+        }, 500);
+
+        // Update Explanation
+        document.getElementById('explanation').innerHTML = "<b>Dissolved State:</b> The `.dissolve()` method acted as a spatial groupby. It physically melted the internal borders of geometries sharing the same 'Canton' label, while mathematically aggregating (summing) their population attributes into a new condensed table.";
+    }
+
+    function resetVisualizer() {
+        document.getElementById('btn-dissolve').disabled = false;
+        
+        // Map Reset
+        document.getElementById('muni-layer').style.opacity = '1';
+        document.getElementById('canton-layer').style.opacity = '0';
+
+        // Table Reset
+        const table = document.getElementById('data-table');
+        table.style.opacity = '0';
+        
+        setTimeout(() => {
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>Municipality</th>
+                        <th>Canton</th>
+                        <th>Population</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="row-north"><td>Muni_A</td><td>North</td><td>1,000</td></tr>
+                    <tr class="row-north"><td>Muni_B</td><td>North</td><td>2,000</td></tr>
+                    <tr class="row-north"><td>Muni_C</td><td>North</td><td>1,500</td></tr>
+                    <tr class="row-south"><td>Muni_D</td><td>South</td><td>3,000</td></tr>
+                    <tr class="row-south"><td>Muni_E</td><td>South</td><td>2,500</td></tr>
+                </tbody>
+            `;
+            table.style.opacity = '1';
+        }, 500);
+
+        document.getElementById('explanation').innerHTML = "<b>Original State:</b> The GeoDataFrame contains 5 individual geometries (municipalities). Each row has a Canton label and a Population count.";
+    }
+</script>
+
+</body>
+</html>
